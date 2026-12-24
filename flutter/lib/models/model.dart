@@ -1478,6 +1478,7 @@ class FfiModel with ChangeNotifier {
       }
       Map<String, dynamic> features = json.decode(evt['features']);
       _pi.features.privacyMode = features['privacy_mode'] == true;
+      _pi.features.gamepad = features['gamepad'] == true;
       if (!isCache) {
         handleResolutions(peerId, evt["resolutions"]);
       }
@@ -4536,6 +4537,7 @@ class Resolution {
 
 class Features {
   bool privacyMode = false;
+  bool gamepad = false;
 }
 
 const kInvalidDisplayIndex = -1;

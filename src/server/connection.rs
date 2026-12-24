@@ -397,6 +397,8 @@ pub struct Connection<'a> {
     port_forward_socket: Option<Framed<TcpStream, BytesCodec>>,
     port_forward_mux: Option<super::port_forward_mux::PortForwardMux>,
     port_forward_address: String,
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    gamepads: super::gamepad_service::Gamepads,
     tx_to_cm: mpsc::UnboundedSender<ipc::Data>,
     authorized: bool,
     // The place among the unauthorized connections; given back at authorization.
@@ -643,6 +645,8 @@ impl Connection<'_> {
             terminal: false,
             port_forward_socket: None,
             port_forward_mux: None,
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            gamepads: Default::default(),
             port_forward_address: "".to_owned(),
             tx_to_cm,
             authorized: false,
@@ -872,6 +876,10 @@ impl Connection<'_> {
                                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                                 if !enabled && conn.authorized {
                                     conn.tx_input.send(MessageInput::ReleaseKeys).ok();
+                                }
+                                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                                if !enabled {
+                                    conn.gamepads.unplug_all();
                                 }
                                 conn.send_permission(Permission::Keyboard, enabled).await;
                                 // Until authorized, only record the value; try_sub_monitor_services subscribes from it.
@@ -2250,6 +2258,8 @@ impl Connection<'_> {
             privacy_mode: privacy_mode::is_privacy_mode_supported(),
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             terminal,
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            gamepad: self.is_remote() && super::gamepad_service::is_supported(),
             ..Default::default()
         })
         .into();
@@ -3477,6 +3487,13 @@ impl Connection<'_> {
                         self.input_pointer(pde, self.inner.id());
                     }
                     self.update_auto_disconnect_timer();
+                }
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                Some(message::Union::GamepadEvent(event)) => {
+                    if self.is_remote() && self.peer_keyboard_enabled() {
+                        self.gamepads.send(event);
+                        self.update_auto_disconnect_timer();
+                    }
                 }
                 #[cfg(any(target_os = "ios"))]
                 Some(message::Union::KeyEvent(..)) => {}
@@ -5307,6 +5324,10 @@ impl Connection<'_> {
         if let Ok(q) = o.disable_keyboard.enum_value() {
             if q != BoolOption::NotSet {
                 self.disable_keyboard = q == BoolOption::Yes;
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                if self.disable_keyboard {
+                    self.gamepads.unplug_all();
+                }
                 if let Some(s) = self.server.upgrade() {
                     s.write().unwrap().subscribe(
                         super::clipboard_service::NAME,
@@ -5668,6 +5689,8 @@ impl Connection<'_> {
         let data = ipc::Data::Close;
         self.tx_to_cm.send(data).ok();
         self.port_forward_socket.take();
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        self.gamepads.unplug_all();
         if let Some(mut mux) = self.port_forward_mux.take() {
             mux.close_all();
         }
@@ -6522,6 +6545,7 @@ impl Connection<'_> {
             Some(message::Union::AudioFrame(_)) => "audio_frame",
             Some(message::Union::PointerDeviceEvent(_)) => "pointer_device_event",
             Some(message::Union::KeyEvent(_)) => "key_event",
+            Some(message::Union::GamepadEvent(_)) => "gamepad_event",
             Some(message::Union::Clipboard(_)) => "clipboard",
             Some(message::Union::FileAction(_)) => "file_action",
             Some(message::Union::FileResponse(_)) => "file_response",
