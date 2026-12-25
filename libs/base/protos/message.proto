@@ -105,6 +105,7 @@ message Features {
   bool terminal = 2;
   bool port_forward_mux = 3;
   bool gamepad = 4;
+  bool game_library = 5;
 }
 
 message CodecAbility {
@@ -311,6 +312,35 @@ message GamepadEvent {
   sint32 left_y = 7;
   sint32 right_x = 8;
   sint32 right_y = 9;
+}
+
+// One game installed on the controlled side.
+message Game {
+  // The launcher that owns the game. Only "steam" for now.
+  string store = 1;
+  // The store's own id: the Steam app id.
+  string id = 2;
+  string name = 3;
+}
+
+message GameList { repeated Game games = 1; }
+
+message GameCover {
+  string store = 1;
+  string id = 2;
+  // The store's portrait artwork, as the image file it keeps on disk.
+  bytes image = 3;
+}
+
+message GameLibrary {
+  oneof union {
+    // Controlling side: send me your games. The answer is `list`, then a `cover` per game that has one.
+    bool list_request = 1;
+    GameList list = 2;
+    GameCover cover = 3;
+    // Controlling side: start this game. The controlled side only starts a game of its own list.
+    Game launch = 4;
+  }
 }
 
 message KeyEvent {
@@ -1060,5 +1090,6 @@ message Message {
     // Auto Login: the peer types the password only if it is at its logon or lock screen.
     OSLogin os_login = 34;
     GamepadEvent gamepad_event = 35;
+    GameLibrary game_library = 36;
   }
 }

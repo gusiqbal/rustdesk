@@ -911,6 +911,7 @@ impl InvokeUiSession for FlutterHandler {
         for ref f in pi.features.iter() {
             features.insert("privacy_mode", f.privacy_mode);
             features.insert("gamepad", f.gamepad);
+            features.insert("game_library", f.game_library);
         }
         // compatible with 1.1.9
         if get_version_number(&pi.version) < get_version_number("1.2.0") {
@@ -1150,6 +1151,20 @@ impl InvokeUiSession for FlutterHandler {
                 log::error!("Failed to parse sid \"{}\", {}", sid, e);
             }
         }
+    }
+
+    fn game_list(&self, games: Vec<Game>) {
+        let games: Vec<_> = games
+            .iter()
+            .map(|game| json!({ "store": game.store, "id": game.id, "name": game.name }))
+            .collect();
+        self.push_event("game_list", &[("games", json!(games))], &[]);
+    }
+
+    fn game_cover(&self, cover: GameCover) {
+        let image = crate::common::encode64(&cover.image);
+        let event = [("store", cover.store), ("id", cover.id), ("image", image)];
+        self.push_event("game_cover", &event, &[]);
     }
 
     fn handle_terminal_response(&self, response: TerminalResponse) {

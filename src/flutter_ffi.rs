@@ -334,6 +334,18 @@ pub fn session_take_screenshot(session_id: SessionID, display: usize) {
     }
 }
 
+pub fn session_request_game_list(session_id: SessionID) {
+    if let Some(s) = sessions::get_session_by_session_id(&session_id) {
+        s.request_game_list();
+    }
+}
+
+pub fn session_launch_game(session_id: SessionID, store: String, id: String) {
+    if let Some(s) = sessions::get_session_by_session_id(&session_id) {
+        s.launch_game(store, id);
+    }
+}
+
 #[allow(unused_variables)]
 pub fn session_take_mcp_screenshot(session_id: SessionID, display: usize, request_id: String) {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]

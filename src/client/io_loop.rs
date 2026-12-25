@@ -2699,6 +2699,11 @@ impl<T: InvokeUiSession> Remote<T> {
                     self.handler
                         .handle_screenshot_resp(response.sid, response.msg);
                 }
+                Some(message::Union::GameLibrary(library)) => match library.union {
+                    Some(game_library::Union::List(list)) => self.handler.game_list(list.games),
+                    Some(game_library::Union::Cover(cover)) => self.handler.game_cover(cover),
+                    _ => {}
+                },
                 Some(message::Union::TerminalResponse(response)) => {
                     use base::message_proto::terminal_response::Union;
                     if let Some(Union::Opened(opened)) = &response.union {

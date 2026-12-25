@@ -258,6 +258,8 @@ const String kOptionAllowDeepLinkServerSettings =
 const String kOptionToggleViewOnly = "view-only";
 const String kOptionToggleShowMyCursor = "show-my-cursor";
 const String kOptionToggleGamepad = "enable-gamepad";
+// A local option: "Y" while the app is in gaming mode. Session windows read it when they connect.
+const String kOptionGameMode = "game-mode";
 
 const String kOptionDisableFloatingWindow = "disable-floating-window";
 

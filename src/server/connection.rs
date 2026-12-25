@@ -2260,6 +2260,8 @@ impl Connection<'_> {
             terminal,
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             gamepad: self.is_remote() && super::gamepad_service::is_supported(),
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            game_library: self.is_remote() && super::game_library_service::is_supported(),
             ..Default::default()
         })
         .into();
@@ -3492,6 +3494,14 @@ impl Connection<'_> {
                 Some(message::Union::GamepadEvent(event)) => {
                     if self.is_remote() && self.peer_keyboard_enabled() {
                         self.gamepads.send(event);
+                        self.update_auto_disconnect_timer();
+                    }
+                }
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                Some(message::Union::GameLibrary(request)) => {
+                    // Starting a program is input, so it takes the permission input takes.
+                    if self.is_remote() && self.peer_keyboard_enabled() {
+                        self.handle_game_library(request).await;
                         self.update_auto_disconnect_timer();
                     }
                 }
@@ -6019,6 +6029,53 @@ impl Connection<'_> {
         }
     }
 
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    async fn handle_game_library(&mut self, request: base::message_proto::GameLibrary) {
+        use base::message_proto::game_library::Union;
+        match request.union {
+            Some(Union::ListRequest(_)) => self.send_game_list().await,
+            Some(Union::Launch(game)) => {
+                if let Err(err) = super::game_library_service::launch(&game) {
+                    log::warn!("Failed to start a game: {}", err);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // The list goes first, so the other side can show the names while the covers follow.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    async fn send_game_list(&mut self) {
+        use base::message_proto::{game_library::Union, GameCover, GameList};
+        let games = super::game_library_service::list();
+        let list = GameList {
+            games: games.clone(),
+            ..Default::default()
+        };
+        self.send_game_library(Union::List(list)).await;
+        // ponytail: the covers leave on this connection one after another, so a very large
+        // library holds video back for a moment. A side task if that shows.
+        for (game, image) in super::game_library_service::covers(&games) {
+            let cover = GameCover {
+                store: game.store.clone(),
+                id: game.id.clone(),
+                image: image.into(),
+                ..Default::default()
+            };
+            self.send_game_library(Union::Cover(cover)).await;
+        }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    async fn send_game_library(&mut self, union: base::message_proto::game_library::Union) {
+        let mut msg = Message::new();
+        msg.set_game_library(base::message_proto::GameLibrary {
+            union: Some(union),
+            ..Default::default()
+        });
+        self.send(msg).await;
+    }
+
     #[inline]
     async fn send(&mut self, msg: Message) {
         allow_err!(self.stream.send(&msg).await);
@@ -6546,6 +6603,7 @@ impl Connection<'_> {
             Some(message::Union::PointerDeviceEvent(_)) => "pointer_device_event",
             Some(message::Union::KeyEvent(_)) => "key_event",
             Some(message::Union::GamepadEvent(_)) => "gamepad_event",
+            Some(message::Union::GameLibrary(_)) => "game_library",
             Some(message::Union::Clipboard(_)) => "clipboard",
             Some(message::Union::FileAction(_)) => "file_action",
             Some(message::Union::FileResponse(_)) => "file_response",

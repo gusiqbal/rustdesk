@@ -58,6 +58,8 @@ pub mod dbus;
 pub mod input_service;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod gamepad_service;
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+mod game_library_service;
 } else {
 mod clipboard_service {
 pub const NAME: &'static str = "";

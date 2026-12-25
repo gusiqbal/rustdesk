@@ -1989,6 +1989,19 @@ class RustdeskImpl {
     throw UnimplementedError("sessionTakeScreenshot");
   }
 
+  Future<void> sessionRequestGameList(
+      {required UuidValue sessionId, dynamic hint}) {
+    throw UnimplementedError("sessionRequestGameList");
+  }
+
+  Future<void> sessionLaunchGame(
+      {required UuidValue sessionId,
+      required String store,
+      required String id,
+      dynamic hint}) {
+    throw UnimplementedError("sessionLaunchGame");
+  }
+
   Future<void> sessionTakeMcpScreenshot(
       {required UuidValue sessionId,
       required int display,

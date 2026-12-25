@@ -25,6 +25,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
 import '../widgets/button.dart';
+import 'game_mode_page.dart';
 
 class DesktopHomePage extends StatefulWidget {
   const DesktopHomePage({Key? key}) : super(key: key);
@@ -60,15 +61,28 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
-    return _buildBlock(
-        child: Row(
+    final panes = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         buildLeftPane(context),
         if (!isIncomingOnly) const VerticalDivider(width: 1),
         if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
       ],
-    ));
+    );
+    // A build that cannot connect out has no mode to choose.
+    if (isIncomingOnly) {
+      return _buildBlock(child: panes);
+    }
+    return _buildBlock(child: Obx(() {
+      final gameMode = gameModeChoice.value;
+      if (gameMode == null) {
+        return const ModeChooser();
+      }
+      return Column(children: [
+        ModeBar(gameMode: gameMode),
+        Expanded(child: panes),
+      ]);
+    }));
   }
 
   Widget _buildBlock({required Widget child}) {

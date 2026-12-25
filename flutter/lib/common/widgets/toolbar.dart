@@ -476,6 +476,15 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
               showRequestElevationDialog(sessionId, ffi.dialogManager)),
     );
   }
+  // The library is a desktop screen, and the other side only answers a session that may type.
+  if (isDesktop &&
+      isDefaultConn &&
+      perms['keyboard'] != false &&
+      pi.features.gameLibrary) {
+    v.add(TTextMenu(
+        child: Text(translate('Game library')),
+        onPressed: ffi.gameLibraryModel.open));
+  }
   // osPassword
   if (isDefaultConn &&
       perms['keyboard'] != false &&

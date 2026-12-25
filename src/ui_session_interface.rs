@@ -792,6 +792,28 @@ impl<T: InvokeUiSession> Session<T> {
         self.send(Data::Message(msg_out));
     }
 
+    pub fn request_game_list(&self) {
+        self.send_game_library(game_library::Union::ListRequest(true));
+    }
+
+    pub fn launch_game(&self, store: String, id: String) {
+        let game = Game {
+            store,
+            id,
+            ..Default::default()
+        };
+        self.send_game_library(game_library::Union::Launch(game));
+    }
+
+    fn send_game_library(&self, union: game_library::Union) {
+        let mut msg_out = Message::new();
+        msg_out.set_game_library(GameLibrary {
+            union: Some(union),
+            ..Default::default()
+        });
+        self.send(Data::Message(msg_out));
+    }
+
     // Terminal methods
     pub fn open_terminal(&self, terminal_id: i32, rows: u32, cols: u32) {
         let mut action = TerminalAction::new();
@@ -1767,6 +1789,8 @@ pub trait InvokeUiSession: Send + Sync + Clone + 'static + Sized + Default {
     fn printer_request(&self, id: i32, path: String);
     fn handle_screenshot_resp(&self, sid: String, msg: String);
     fn handle_terminal_response(&self, response: TerminalResponse);
+    fn game_list(&self, _games: Vec<Game>) {}
+    fn game_cover(&self, _cover: GameCover) {}
 }
 
 impl<T: InvokeUiSession> Deref for Session<T> {
