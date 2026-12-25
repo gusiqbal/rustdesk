@@ -260,6 +260,8 @@ const String kOptionToggleShowMyCursor = "show-my-cursor";
 const String kOptionToggleGamepad = "enable-gamepad";
 // A local option: "Y" while the app is in gaming mode. Session windows read it when they connect.
 const String kOptionGameMode = "game-mode";
+// A peer option: "Y" once gaming mode has given that computer its starting display settings.
+const String kOptionGameModeDefaultsApplied = "game-mode-defaults-applied";
 
 const String kOptionDisableFloatingWindow = "disable-floating-window";
 

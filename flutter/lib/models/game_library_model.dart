@@ -3,10 +3,17 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:get/get.dart';
+
+const _gameFps = 60;
+// Twice this over 100 is the bitrate ratio: 0.66, next to the "Balanced" preset's 0.67.
+const _gameQualityPercent = 33;
+// The session option the image quality dialog saves the frame rate under.
+const _fpsOption = 'custom-fps';
 
 /// One game installed on the other computer.
 class Game {
@@ -77,14 +84,58 @@ class GameLibraryModel {
     close();
   }
 
-  /// In gaming mode a session starts on the library, with this computer's controllers forwarded.
+  /// In gaming mode a session starts on the library, with this computer's controllers forwarded
+  /// and, the first time, the picture fitted to the window at 60 frames a second.
   void openOnConnect() {
     final ffi = parent.target;
     final isGameMode = bind.mainGetLocalOption(key: kOptionGameMode) == 'Y';
     if (ffi == null || _openedOnConnect || !isGameMode) return;
     _openedOnConnect = true;
     _forwardGamepads(ffi);
+    _applyDefaultsOnce(ffi);
     open();
+  }
+
+  // Once per computer, so what is picked in the toolbar afterwards is kept.
+  Future<void> _applyDefaultsOnce(FFI ffi) async {
+    final sessionId = ffi.sessionId;
+    final isApplied = (await bind.sessionGetPeerOption(
+            sessionId: sessionId, name: kOptionGameModeDefaultsApplied))
+        .isNotEmpty;
+    if (isApplied) return;
+    await bind.sessionSetViewStyle(
+        sessionId: sessionId, value: kRemoteViewStyleAdaptive);
+    await ffi.canvasModel.updateViewStyle();
+    // Custom, because any image quality preset puts the frame rate back to 30.
+    await bind.sessionSetCustomImageQuality(
+        sessionId: sessionId, value: _gameQualityPercent);
+    await _askForGameFps(ffi);
+    await bind.sessionPeerOption(
+        sessionId: sessionId,
+        name: kOptionGameModeDefaultsApplied,
+        value: 'Y');
+  }
+
+  Future<void> _askForGameFps(FFI ffi) async {
+    if (await _isOnPublicRelay(ffi)) {
+      // Saved only: sign-in sends it once a session to this computer is direct.
+      await bind.sessionPeerOption(
+          sessionId: ffi.sessionId, name: _fpsOption, value: '$_gameFps');
+      return;
+    }
+    await bind.sessionSetCustomFps(sessionId: ffi.sessionId, fps: _gameFps);
+  }
+
+  // RustDesk's public relay stays at 30 fps, the rule its image quality dialog follows.
+  Future<bool> _isOnPublicRelay(FFI ffi) async {
+    var isDirect = false;
+    try {
+      isDirect = ConnectionTypeState.find(ffi.id).direct.value ==
+          ConnectionType.strDirect;
+    } catch (_) {
+      // No connection type yet counts as relayed.
+    }
+    return !isDirect && await bind.mainIsUsingPublicServer();
   }
 
   // The same conditions as the toolbar's "Forward gamepads" toggle, which stays the way to turn it off.
